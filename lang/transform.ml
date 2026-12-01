@@ -316,8 +316,8 @@ type cfg = { env : MetaEnv.t }
    - [class(x) <- c("a", class(x))]: the same, but [class] gives the implicit
      class of a value without class attribute (e.g. ["numeric"]), which then
      becomes one of its classes: ['a<> --> 'a<a, ...>].
-   The same for [oldClass<-] and the [class] argument of [structure]. The order
-   of the classes is lost: a class type is a set. *)
+   The same for [oldClass<-] and the [class] argument of [structure].
+*)
 
 type class_elt = CLit of string | COwn of [ `Old | `Implicit ]
 
@@ -326,16 +326,6 @@ let is_base cfg name v =
   match MetaEnv.ns_find "base" name cfg.env with
   | Some v' -> Variable.equal v v'
   | None -> false
-
-(* A class name as rstt prints it: quoted unless it is an identifier. *)
-let class_syntax str =
-  let ident = String.length str > 0 &&
-    String.for_all (fun c -> c = '_' || c = '.' ||
-      (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) str &&
-    not (str.[0] >= '0' && str.[0] <= '9') in
-  if ident then Some str
-  else if String.exists (fun c -> c = '"' || c = '\\') str then None
-  else Some ("\""^str^"\"")
 
 (* The classes of [v], the vector a class is set to, if it is [c(...)] of
    string literals and of the classes ([class(x)] or [oldClass(x)]) of the
@@ -366,24 +356,34 @@ let class_vector cfg consts target (v:Ast.e) =
   | Id v -> VarMap.find_opt v consts |> Option.map (List.map (fun s -> CLit s))
   | _ -> None
 
-(* The type of the operation setting the classes [elts] on a value. *)
+(* The type of the operation setting the classes [elts] on a value: with
+   ['a] the value and [`C] its classes,
+   - ['a<...> --> 'a<lits>] without the classes of the value;
+   - ['a<`C> --> 'a<lits, `C>] with them ([oldClass(x)]);
+   - [('a<`C> & ~<>) --> 'a<lits, `C>) & ('a<> --> 'a<lits, ...>)] with
+     them or its implicit class ([class(x)]). *)
 let class_setter elts =
+  let open Rstt in
   let lits = elts |> List.filter_map (function CLit s -> Some s | COwn _ -> None)
              |> List.sort_uniq String.compare in
   let own = elts |> List.filter_map (function COwn k -> Some k | CLit _ -> None) in
-  let names = List.map class_syntax lits in
-  if List.exists Option.is_none names then None else
-  let cls = names |> List.map Option.get |> String.concat ", " in
-  let with_row = if cls = "" then "`C" else cls^", `C" in
-  let str =
+  let a = Builder.TVar (Var.mk "a") and c = RowVar.mk "C" in
+  let classes pos tail =
+    Builder.CClasses { Classes.pos = List.map (fun s -> Classes.L (Classes.Class s, [])) pos ;
+                       neg = [] ; unk = [] ; tail } in
+  let attr content classes = Builder.TAttr { Attr.content ; classes ; attrs = Builder.TAny } in
+  let exactly = Classes.Tail (Classes.AbsentOr, []) in
+  let row = Classes.Tail (Classes.Exactly, [[c], []]) in
+  let ty =
     match own with
-    | [] -> Printf.sprintf "'a<...> --> 'a<%s>" cls
+    | [] -> Builder.TCArrow (attr a Builder.CAny, attr a (classes lits exactly))
     | ks when List.mem `Implicit ks ->
-      Printf.sprintf "(('a<`C> & ~<>) --> 'a<%s>) & ('a<> --> 'a<%s>)"
-        with_row (if cls = "" then "..." else cls^", ...")
-    | _ -> Printf.sprintf "'a<`C> --> 'a<%s>" with_row
+      let classed = Builder.TCap (attr a (classes [] row), Builder.TNeg (attr Builder.TAny (classes [] exactly))) in
+      Builder.TCap (Builder.TCArrow (classed, attr a (classes lits row)),
+                    Builder.TCArrow (attr a (classes [] exactly), attr a (classes lits Classes.Unknown)))
+    | _ -> Builder.TCArrow (attr a (classes [] row), attr a (classes lits row))
   in
-  Some (Defs.ty str |> Defs.gen)
+  Defs.build ty |> Defs.gen
 
 (* The local variables (declared in [e]: a global one may be assigned
    elsewhere) bound once, to [c(...)] of string literals, and never assigned
@@ -462,10 +462,9 @@ let to_mlsem (cfg:cfg) e =
     | Unop (v,e) -> aux (eid, Call ((Eid.unique (), Id v), [(Positional, Some e)]))
     | Binop (v,e1,e2) ->
       aux (eid, Call ((Eid.unique (), Id v), [(Positional, Some e1);(Positional, Some e2)]))
-    | Call (f, args) when Option.bind (class_assignment cfg consts f args)
-                            (fun (_, elts) -> class_setter elts) |> Option.is_some ->
+    | Call (f, args) when class_assignment cfg consts f args |> Option.is_some ->
       let x, elts = class_assignment cfg consts f args |> Option.get in
-      let ty = class_setter elts |> Option.get in
+      let ty = class_setter elts in
       eid, A.Operation (SA.OCustom { oname="classes" ; ofun=Fun.const ty ; ogen=false }, aux x)
     | Call (f, args) ->
       let rec parse_args args =
