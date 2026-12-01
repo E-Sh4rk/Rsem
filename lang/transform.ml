@@ -229,42 +229,6 @@ module AttrConstr = struct
     )
 end
 
-(* Transformations *)
-
-let recognize_const_comparison e =
-  let f e =
-    match e with
-    | id, (Binop (v, e, (_, Const c)) | Binop (v, (_, Const c), e))
-      when Variable.equal v Defs.BuiltinOp.eq ->
-        let exact, ty = typeof_const_comp c in
-        id, TyCheck { e ; ty ; sufficient=exact ; necessary=true }
-    | id, (Binop (v, e, (_, Const c)) | Binop (v, (_, Const c), e))
-      when Variable.equal v Defs.BuiltinOp.neq ->
-        let exact, ty = typeof_const_comp c in
-        id, TyCheck { e ; ty=Ty.neg ty ; sufficient=true ; necessary=exact }
-    | e -> e
-  in
-  map f e
-
-(* [e1 && e2] is [if (e1) (if (e2) TRUE else FALSE) else FALSE], and
-   [e1 || e2] is [if (e1) TRUE else (if (e2) TRUE else FALSE)]: the inner [if]
-   coerces [e2] to a logical scalar.
-   Limitation: [NA] is not modelled. [tobool] maps it to [TRUE | FALSE], so e.g.
-   [TRUE && NA] gets type [TRUE | FALSE] while R evaluates it to [NA]. *)
-let encode_short_circuit e =
-  let f e =
-    let tt () = Eid.unique (), Const (CLgl true) in
-    let ff () = Eid.unique (), Const (CLgl false) in
-    let coerce e = Eid.unique (), Ite (e, tt (), ff ()) in
-    match e with
-    | id, Binop (v, e1, e2) when Variable.equal v Defs.BuiltinOp.and_ ->
-      id, Ite (e1, coerce e2, ff ())
-    | id, Binop (v, e1, e2) when Variable.equal v Defs.BuiltinOp.or_ ->
-      id, Ite (e1, tt (), coerce e2)
-    | e -> e
-  in
-  map f e
-
 (* Conversion to Mlsem AST *)
 
 let rec rem_n_first n lst =
@@ -308,8 +272,8 @@ type cfg = { env : MetaEnv.t }
    literal string (the label variable [#c]), but not a vector of them:
    [c("a", "b")] is a [CHR] whose strings are lost. The applications that set
    the classes to such a vector, written [c(...)] in the call or bound to a
-   local variable, are thus typed here, with an arrow built for these
-   classes:
+   local variable, are thus rewritten into the application of an arrow built
+   for these classes (cf. [encode_class_assignment]):
    - [class(x) <- c("a", "b")]: ['a<...> --> 'a<a, b>];
    - [class(x) <- c("a", oldClass(x))]: the classes are added to those of [x],
      ['a<`C> --> 'a<a, `C>];
@@ -448,9 +412,75 @@ let class_assignment cfg consts (f:Ast.e) args =
     end
   | _ -> None
 
+(* ===== Rewritings =====
+
+   A rewriting recognizes a specific pattern at the root of an expression and
+   replaces it by an equivalent expression whose encoding is better typed.
+   [r cfg prog] is the rewriting [r] for the expression [prog] being converted
+   by [to_mlsem]: it is computed once for [prog] (partial application), which
+   can thus be analysed beforehand (cf. [encode_class_assignment]). It is then
+   applied to the root of each sub-expression of [prog], before its conversion,
+   giving [None] if it does not recognize it. A rewriting must not give an
+   expression that it recognizes again. *)
+
+type rewriting = cfg -> Ast.e -> Ast.e -> Ast.e option
+
+(* [e == c] and [e != c], for a constant [c], are type tests on [e]. *)
+let recognize_const_comparison : rewriting = fun _ _ e ->
+  match e with
+  | id, (Binop (v, e, (_, Const c)) | Binop (v, (_, Const c), e))
+    when Variable.equal v Defs.BuiltinOp.eq ->
+    let exact, ty = typeof_const_comp c in
+    Some (id, TyCheck { e ; ty ; sufficient=exact ; necessary=true })
+  | id, (Binop (v, e, (_, Const c)) | Binop (v, (_, Const c), e))
+    when Variable.equal v Defs.BuiltinOp.neq ->
+    let exact, ty = typeof_const_comp c in
+    Some (id, TyCheck { e ; ty=Ty.neg ty ; sufficient=true ; necessary=exact })
+  | _ -> None
+
+(* [e1 && e2] is [if (e1) (if (e2) TRUE else FALSE) else FALSE], and
+   [e1 || e2] is [if (e1) TRUE else (if (e2) TRUE else FALSE)]: the inner [if]
+   coerces [e2] to a logical scalar.
+   Limitation: [NA] is not modelled. [tobool] maps it to [TRUE | FALSE], so e.g.
+   [TRUE && NA] gets type [TRUE | FALSE] while R evaluates it to [NA]. *)
+let encode_short_circuit : rewriting = fun _ _ e ->
+  let tt () = Eid.unique (), Const (CLgl true) in
+  let ff () = Eid.unique (), Const (CLgl false) in
+  let coerce e = Eid.unique (), Ite (e, tt (), ff ()) in
+  match e with
+  | id, Binop (v, e1, e2) when Variable.equal v Defs.BuiltinOp.and_ ->
+    Some (id, Ite (e1, coerce e2, ff ()))
+  | id, Binop (v, e1, e2) when Variable.equal v Defs.BuiltinOp.or_ ->
+    Some (id, Ite (e1, tt (), coerce e2))
+  | _ -> None
+
+(* The applications setting several classes (cf. [class_assignment]) are the
+   application of [class_setter] to the value whose classes are set. *)
+let encode_class_assignment : rewriting = fun cfg prog ->
+  let consts = class_consts cfg prog in
+  function
+  | id, Call (f, args) ->
+    class_assignment cfg consts f args |> Option.map (fun (x, elts) ->
+      id, CustomApp { name="classes" ; ty=class_setter elts ; e=x })
+  | _ -> None
+
+let rewritings = [ recognize_const_comparison ; encode_short_circuit ; encode_class_assignment ]
+
+(* The rewriting of the root of the sub-expressions of [prog]: the first
+   rewriting that recognizes it is applied, until none does. *)
+let rewrite cfg prog =
+  let rs = rewritings |> List.map (fun r -> r cfg prog) in
+  let rec aux e =
+    match List.find_map (fun r -> r e) rs with
+    | Some e -> aux e
+    | None -> e
+  in
+  aux
+
 let to_mlsem (cfg:cfg) e =
-  let consts = class_consts cfg e in
-  let rec aux (eid,e) =
+  let rewrite = rewrite cfg e in
+  let rec aux e =
+    let (eid, e) = rewrite e in
     match e with
     | Const c -> eid, A.Value (typeof_const c |> GTy.mk)
     | Id v -> eid, A.Var v
@@ -460,10 +490,6 @@ let to_mlsem (cfg:cfg) e =
     | Unop (v,e) -> aux (eid, Call ((Eid.unique (), Id v), [(Positional, Some e)]))
     | Binop (v,e1,e2) ->
       aux (eid, Call ((Eid.unique (), Id v), [(Positional, Some e1);(Positional, Some e2)]))
-    | Call (f, args) when class_assignment cfg consts f args |> Option.is_some ->
-      let x, elts = class_assignment cfg consts f args |> Option.get in
-      let ty = class_setter elts in
-      eid, A.Operation (SA.OCustom { oname="classes" ; ofun=Fun.const ty ; ogen=false }, aux x)
     | Call (f, args) ->
       let rec parse_args args =
         match args with
@@ -691,6 +717,8 @@ let to_mlsem (cfg:cfg) e =
       let tt = Eid.unique (), A.Value tt in
       let ff = Eid.unique (), A.Value ff in
       eid, A.Ite (e, ty, (if sufficient then tt else bb), (if necessary then ff else bb))
+    | CustomApp {name;ty;e} ->
+      eid, A.Operation (SA.OCustom { oname=name ; ofun=Fun.const ty ; ogen=false }, aux e)
     | Function (ps, e) ->
       let has_ell = List.mem Ellipsis ps in
       let rec treat_params only_nopos ps =
@@ -799,7 +827,4 @@ let fun_header (id,e) =
   | _ -> None
 
 let to_mlsem cfg e =
-  e |> recognize_const_comparison
-    |> encode_short_circuit
-    |> to_mlsem cfg
-    |> Mlsem.Lang.Transform.transform
+  to_mlsem cfg e |> Mlsem.Lang.Transform.transform

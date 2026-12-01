@@ -38,6 +38,10 @@ type e' =
 | For of Variable.t option * e * e
 | Repeat of e
 | TyCheck of { e:e ; ty:Mlsem.Types.Ty.t; necessary:bool; sufficient:bool }
+(* The application to [e] of an operation of type [ty], named [name]: it stands
+   for an expression whose type is better described by [ty] than by its
+   encoding (cf. the rewritings in transform.ml). *)
+| CustomApp of { name:string ; ty:Mlsem.Types.TyScheme.t ; e:e }
 | Function of param list * e
 | Seq of e * e
 | Return of e option | Break | Next
@@ -68,6 +72,7 @@ let map f e =
       | For (vo, e, e') -> For (vo, aux e, aux e')
       | Repeat e -> Repeat (aux e)
       | TyCheck {e;ty;necessary;sufficient} -> TyCheck {e=aux e ; ty ; necessary ; sufficient}
+      | CustomApp {name;ty;e} -> CustomApp {name ; ty ; e=aux e}
       | Function (ps, e) ->
         let aux' = function
         | NoDefault v -> NoDefault v
