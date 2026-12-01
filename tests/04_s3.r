@@ -132,12 +132,12 @@ inferred2 <- function(x) UseMethod("inferred2")
 # a class-overload is restricted to its class (and to the classes of the
 # class-overloads declared after it, cf. `MetaEnv.sigs`), the one of a default
 # method to the values whose class has no class-overload. R names the methods
-# of the subsets `[.cls` and `[[.cls`, which are the class-overloads of `([])`
-# and `([[]])`.
+# of the subsets `[.cls` and `[[.cls`, which are the class-overloads of `([)`
+# and `([[)`.
 #| method inferred3
 #| new inferred3 @ square
 #| new inferred3 @ circle
-#| new ([]) @ inf_rect
+#| new ([) @ inf_rect
 #| inf_rect_new : () -> dbl1<inf_rect>
 inferred3 <- function(s) UseMethod("inferred3")
 inferred3.square <- function(s) "square"

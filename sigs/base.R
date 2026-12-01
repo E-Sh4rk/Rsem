@@ -69,8 +69,8 @@
 #| method base::(-)
 #| method base::(*)
 #| method base::(/)
-#| method base::([])
-#| method base::([[]])
+#| method base::([)
+#| method base::([[)
 #| method base::as.character : CHR
 
 # The other S3 generics of R's attached packages (R 4.6): those R dispatches on
@@ -132,8 +132,8 @@
 # The internal generics (primitives and `.Internal` functions that dispatch):
 #| method base::(!)
 #| method base::(!=) : LGL
-#| method base::([[]]<-)
-#| method base::([]<-)
+#| method base::([[<-)
+#| method base::([<-)
 #| method base::(&)
 #| method base::(%*%)
 #| method base::(%/%)
@@ -296,23 +296,23 @@
 # the right type.
 #| new base::(+) @ Date
 #| new base::(-) @ Date
-#| new base::([]) @ Date
-#| new base::([[]]) @ Date
+#| new base::([) @ Date
+#| new base::([[) @ Date
 #| new base::(+) @ POSIXt
 #| new base::(-) @ POSIXt
-#| new base::([]) @ POSIXct
-#| new base::([[]]) @ POSIXct
+#| new base::([) @ POSIXct
+#| new base::([[) @ POSIXct
 #| new base::(+) @ difftime
 #| new base::(-) @ difftime
 #| new base::(*) @ difftime
 #| new base::(/) @ difftime
-#| new base::([]) @ difftime
+#| new base::([) @ difftime
 #| new base::(+) @ factor
 #| new base::(-) @ factor
 #| new base::(*) @ factor
 #| new base::(/) @ factor
-#| new base::([]) @ factor
-#| new base::([[]]) @ factor
+#| new base::([) @ factor
+#| new base::([[) @ factor
 
 
 # ========== Arithmetic ==========
@@ -430,21 +430,21 @@
 # The default subsets drop the class (the classes whose methods keep it
 # overload them, cf. "S3 methods"), and so does `[[` of an atomic vector. A
 # replacement keeps the attributes of `x`, its class among them.
-#| base::([]) : (x:v('a), ...: dbl|CHR) -> v('a)<>
-#| base::([]) : (x:{'a}, ...: dbl|CHR) -> {'a}<>
-#| base::([]<-) : (x:v('a)<`c>, ...: dbl|CHR, v:v('a)) -> v('a)<`c>
-#| base::([]<-) : (x:{'a}<`c>, ...: dbl|CHR, v:{'a}) -> {'a}<`c>
+#| base::([) : (x:v('a), ...: dbl|CHR) -> v('a)<>
+#| base::([) : (x:{'a}, ...: dbl|CHR) -> {'a}<>
+#| base::([<-) : (x:v('a)<`c>, ...: dbl|CHR, v:v('a)) -> v('a)<`c>
+#| base::([<-) : (x:{'a}<`c>, ...: dbl|CHR, v:{'a}) -> {'a}<`c>
 # `[` without method dispatch.
 #| base::.subset : (x:v('a), ...: dbl|CHR) -> v('a)<>
 #| base::.subset : (x:{'a}, ...: dbl|CHR) -> {'a}<>
 
-#| base::([[]]) : (x:v('a), ...: dbl|CHR) -> v1('a)<>
-#| base::([[]]) : (x:{'a}, ...: dbl) -> 'a
-#| base::([[]]) : (x:{'a}, ...: CHR) -> 'a|null
-#| base::([[]]) : (x:{ #k:'a, any }, k: #k) -> 'a
-#| base::([[]]<-) : (x:v('a)<`c>, ...: dbl|CHR, v:v('a)) -> v('a)<`c>
-#| base::([[]]<-) : (x:{'a}<`c>, ...: chr, v:'a) -> {'a}<`c>
-#| base::([[]]<-) : (x:{ #k:any?, `r}<`c>, k: #k, v:'b) -> { #k:'b, `r}<`c>
+#| base::([[) : (x:v('a), ...: dbl|CHR) -> v1('a)<>
+#| base::([[) : (x:{'a}, ...: dbl) -> 'a
+#| base::([[) : (x:{'a}, ...: CHR) -> 'a|null
+#| base::([[) : (x:{ #k:'a, any }, k: #k) -> 'a
+#| base::([[<-) : (x:v('a)<`c>, ...: dbl|CHR, v:v('a)) -> v('a)<`c>
+#| base::([[<-) : (x:{'a}<`c>, ...: chr, v:'a) -> {'a}<`c>
+#| base::([[<-) : (x:{ #k:any?, `r}<`c>, k: #k, v:'b) -> { #k:'b, `r}<`c>
 
 # `[[` without method dispatch.
 #| base::.subset2 : (x:v('a), ...: dbl|CHR) -> v1('a)
@@ -1232,10 +1232,10 @@
 #| base::(-.Date) : (e1:DBL1<Date, ...>, e2:DBL1<Date, ...>) -> difftime1
 #|               && (e1:dbl<Date, ...>, e2:dbl<Date, ...>) -> difftime
 # The subsets keep the classes of `x`.
-#| base::([].Date) : (x:v('a)<Date, `c>, ...: dbl|CHR) -> v('a)<Date, `c>
-#| base::([].Date) : (x:{any}<Date, ...>, ...: dbl|CHR) -> any
-#| base::([[]].Date) : (x:v('a)<Date, `c>, ...: dbl|CHR) -> v1('a)<Date, `c>
-#| base::([[]].Date) : (x:{any}<Date, ...>, ...: dbl|CHR) -> any
+#| base::([.Date) : (x:v('a)<Date, `c>, ...: dbl|CHR) -> v('a)<Date, `c>
+#| base::([.Date) : (x:{any}<Date, ...>, ...: dbl|CHR) -> any
+#| base::([[.Date) : (x:v('a)<Date, `c>, ...: dbl|CHR) -> v1('a)<Date, `c>
+#| base::([[.Date) : (x:{any}<Date, ...>, ...: dbl|CHR) -> any
 
 # The same for the date-times (`POSIXct`, and the list-based `POSIXlt`, which
 # is converted), a number being a number of seconds. The result is a
@@ -1255,10 +1255,10 @@
 #|                 && (e1:<POSIXt, ...>, e2:dbl) -> (DBL|INT)<POSIXct, POSIXt> | difftime
 #| base::(-.POSIXt) : (e1:DBL1<POSIXct, POSIXt, ...>, e2:DBL1<POSIXct, POSIXt, ...>) -> difftime1
 #|                 && (e1:<POSIXt, ...>, e2:<POSIXt, ...>) -> difftime
-#| base::([].POSIXct) : (x:v('a)<POSIXct, `c>, ...: dbl|CHR) -> v('a)<POSIXct, `c>
-#| base::([].POSIXct) : (x:{any}<POSIXct, ...>, ...: dbl|CHR) -> any
-#| base::([[]].POSIXct) : (x:v('a)<POSIXct, `c>, ...: dbl|CHR) -> v1('a)<POSIXct, `c>
-#| base::([[]].POSIXct) : (x:{any}<POSIXct, ...>, ...: dbl|CHR) -> any
+#| base::([.POSIXct) : (x:v('a)<POSIXct, `c>, ...: dbl|CHR) -> v('a)<POSIXct, `c>
+#| base::([.POSIXct) : (x:{any}<POSIXct, ...>, ...: dbl|CHR) -> any
+#| base::([[.POSIXct) : (x:v('a)<POSIXct, `c>, ...: dbl|CHR) -> v1('a)<POSIXct, `c>
+#| base::([[.POSIXct) : (x:{any}<POSIXct, ...>, ...: dbl|CHR) -> any
 
 # A `difftime` can be negated, added to and scaled by numbers: the result is
 # a `difftime` in the units of the operand. Multiplying two of them, or
@@ -1281,9 +1281,9 @@
 #|                   && (e1:dbl1<difftime, ...>, e2:dbl1) -> DBL1<difftime>
 #|                   && (e1:dbl<difftime, ...>, e2:dbl) -> DBL<difftime>
 #|                   && (e1:<difftime, ...>, e2:<difftime, ...>) -> empty
-#| base::([].difftime) : (x:v('a)<difftime, `c> with { units: 'u, any }, ...: dbl|CHR) -> v('a)<difftime, `c> with { units: 'u, any }
+#| base::([.difftime) : (x:v('a)<difftime, `c> with { units: 'u, any }, ...: dbl|CHR) -> v('a)<difftime, `c> with { units: 'u, any }
 #|                    && (x:v('a)<difftime, `c>, ...: dbl|CHR) -> v('a)<difftime, `c>
-#| base::([].difftime) : (x:{any}<difftime, ...>, ...: dbl|CHR) -> any
+#| base::([.difftime) : (x:{any}<difftime, ...>, ...: dbl|CHR) -> any
 
 # The arithmetic of factors is not meaningful: it gives `NA` (with a warning),
 # as long as the longest operand. Their subsets keep their classes and levels.
@@ -1295,12 +1295,12 @@
 #|                 && (e1:<factor, ...>, e2:any) -> LGL<>
 #| base::(/.factor) : (e1:vec1<factor, ...>, e2:vec1) -> LGL1<>
 #|                 && (e1:<factor, ...>, e2:any) -> LGL<>
-#| base::([].factor) : (x:v('a)<factor, `c> with { levels: 'l, any }, ...: dbl|CHR, drop:lgl1?) -> v('a)<factor, `c> with { levels: 'l, any }
+#| base::([.factor) : (x:v('a)<factor, `c> with { levels: 'l, any }, ...: dbl|CHR, drop:lgl1?) -> v('a)<factor, `c> with { levels: 'l, any }
 #|                  && (x:v('a)<factor, `c>, ...: dbl|CHR, drop:lgl1?) -> v('a)<factor, `c>
-#| base::([].factor) : (x:{any}<factor, ...>, ...: dbl|CHR, drop:lgl1?) -> any
-#| base::([[]].factor) : (x:v('a)<factor, `c> with { levels: 'l, any }, ...: dbl|CHR) -> v1('a)<factor, `c> with { levels: 'l, any }
+#| base::([.factor) : (x:{any}<factor, ...>, ...: dbl|CHR, drop:lgl1?) -> any
+#| base::([[.factor) : (x:v('a)<factor, `c> with { levels: 'l, any }, ...: dbl|CHR) -> v1('a)<factor, `c> with { levels: 'l, any }
 #|                    && (x:v('a)<factor, `c>, ...: dbl|CHR) -> v1('a)<factor, `c>
-#| base::([[]].factor) : (x:{any}<factor, ...>, ...: dbl|CHR) -> any
+#| base::([[.factor) : (x:{any}<factor, ...>, ...: dbl|CHR) -> any
 
 # `getRversion` is not declared. A version is a list of integer vectors, which
 # compares with a string through its `Ops` method: as a class-overload of the

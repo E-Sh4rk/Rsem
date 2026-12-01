@@ -158,9 +158,6 @@ val generic_of_default : name -> t -> name option
    method of, if any: the method [m] refers to (cf. [find_method]) if [str] is
    [m.default]. The operators of R's [Ops] group generic have no default
    method. *)
-val rsem_name : string -> string
-(* The name Rsem gives to the R name of a function, e.g. [\[\].cls] for R's
-   [\[.cls]: Rsem names the subset operators after their syntax. *)
 val class_overload_sig : string -> fsig -> fsig
 val class_overload_ty : string -> GTy.t -> GTy.t
 val class_overload_arg : string -> Ty.t -> Ty.t

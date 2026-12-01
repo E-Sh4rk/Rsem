@@ -134,7 +134,7 @@
 #| new stats::(-) @ ts
 #| new stats::(*) @ ts
 #| new stats::(/) @ ts
-#| new stats::([]) @ ts
+#| new stats::([) @ ts
 
 # ========== Time series ==========
 
@@ -171,8 +171,8 @@
 #|              && (e1:dbl<ts, ...>, e2:dbl) -> DBL<ts, ...>
 
 # Subsetting a time series loses its time window, and so its class.
-#| stats::([].ts) : (x:v('a)<ts, ...>, ...: dbl|CHR) -> v('a)<>
-#| stats::([].ts) : (x:{any}<ts, ...>, ...: dbl|CHR) -> any
+#| stats::([.ts) : (x:v('a)<ts, ...>, ...: dbl|CHR) -> v('a)<>
+#| stats::([.ts) : (x:{any}<ts, ...>, ...: dbl|CHR) -> any
 
 # ========== Models ==========
 

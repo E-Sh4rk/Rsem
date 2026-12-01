@@ -236,22 +236,6 @@ let resolve_signature arg f =
    declared once, with all the methods it implements. *)
 let declared = Hashtbl.create 10
 
-(* The name R gives to the generic Rsem names [m]: the subset operators are
-   named after their syntax (cf. [PAst]), e.g. [[]] for R's [\[]. *)
-let r_name m =
-  match m with
-  | "[]" -> "[" | "[[]]" -> "[[" | "[]<-" -> "[<-" | "[[]]<-" -> "[[<-"
-  | m -> m
-
-(* The name Rsem gives to the R name [str], e.g. of a class-overload: the
-   inverse of [r_name], applied to a prefix of [str], so that R's [\[.cls] and
-   [\[\[<-.cls] are Rsem's [\[\].cls] and [\[\[\]\]<-.cls]. *)
-let rsem_name str =
-  let n = String.length str in
-  if n > 2 && String.sub str 0 2 = "[[" && str.[2] <> ']' then "[[]]" ^ String.sub str 2 (n - 2)
-  else if n > 1 && str.[0] = '[' && str.[1] <> '[' && str.[1] <> ']' then "[]" ^ String.sub str 1 (n - 1)
-  else str
-
 (* The packages R attaches by default, in the order of its search path. *)
 let search_path = ["stats"; "graphics"; "grDevices"; "utils"; "datasets"; "methods"; "base"]
 
@@ -284,7 +268,7 @@ let declare_classes t =
   t.ovl |> List.iter (fun (_,cls) ->
     if Hashtbl.mem declared cls |> not then begin
       let methods = t.ovl |> List.filter_map (fun ((_,m),c) ->
-        if String.equal c cls then Some (r_name m) else None)
+        if String.equal c cls then Some m else None)
         |> List.sort_uniq String.compare in
       begin try Rstt.Classes.declare_class cls ~methods
       with Invalid_argument _ ->
@@ -333,7 +317,7 @@ let new_method ?ret m t =
     end else { t with meths=NameMap.add m (Some merged) t.meths }
 
 (* Declares the class-overload of the method [m] for the class [cls]: [cls]
-   will implement the method class of [m] (named after [r_name m]). The methods
+   will implement the method class of [m]. The methods
    of a class and the restrictions of the signatures are derived from the
    class-overloads, so they must all be declared before the class is declared
    (i.e. before any type mentions it, cf. [declare_classes]) and before [m] is
@@ -375,7 +359,7 @@ let overloads_after cls m t =
    fallback signature applies (cf. [fallback_ty]). But the return type of
    the latter is the one of the class-overloads of [pa::m], whereas R calls its
    default method. *)
-let method_class (_, m) = Rstt.Classes.Method (r_name m)
+let method_class (_, m) = Rstt.Classes.Method m
 
 (* The restriction of the first parameter of a signature of the generic [m]
    (cf. [add_signature]): the values whose class has no class-overload of [m]

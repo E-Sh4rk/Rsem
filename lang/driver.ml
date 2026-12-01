@@ -325,7 +325,6 @@ let treat_def ctx past =
       | None -> ctx
     in
     let annotated = VarMap.mem v ctx.senv in
-    let name = Option.map MetaEnv.rsem_name name in
     let cls = match name with
       | Some str -> StrMap.find_opt (qualified ctx None str) ctx.covl |> Option.map snd
       | None -> None in

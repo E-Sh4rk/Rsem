@@ -194,10 +194,10 @@ let rec expr_of_left pos r l =
     let r = call pos r "@" [Some (Unnamed l); Some (Unnamed arg)] in
     expr_of_left pos r l
   | Subset (l,args) ->
-    let r = call pos r "[]" ((Some (Unnamed l))::args) in
+    let r = call pos r "[" ((Some (Unnamed l))::args) in
     expr_of_left pos r l
   | Subset2 (l,args) ->
-    let r = call pos r "[[]]" ((Some (Unnamed l))::args) in
+    let r = call pos r "[[" ((Some (Unnamed l))::args) in
     expr_of_left pos r l
   | Call ((_, Id id'), (Some (Unnamed l))::args) ->
     let r = call pos r id' ((Some (Unnamed l))::args) in
@@ -223,9 +223,9 @@ let rec aux_e env (pos,e) =
     | _, _, _ -> Ast.Binop (Scope.resolve_call str env.id, aux_e env e1, aux_e env e2)
     end
   | Subset (e,args) ->
-    aux_e env (pos, Call ((pos, Id "[]"), (Some (Unnamed e))::args)) |> snd
+    aux_e env (pos, Call ((pos, Id "["), (Some (Unnamed e))::args)) |> snd
   | Subset2 (e,args) ->
-    aux_e env (pos, Call ((pos, Id "[[]]"), (Some (Unnamed e))::args)) |> snd
+    aux_e env (pos, Call ((pos, Id "[["), (Some (Unnamed e))::args)) |> snd
   | Dollar (e, arg) ->
     let str = match arg with Some (ArgId str) -> str | _ -> assert false in
     let arg = pos, Const (CStr str) in
