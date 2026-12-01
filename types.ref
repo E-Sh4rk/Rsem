@@ -224,13 +224,13 @@ inferred2: ((x: ~<@inferred2, ...>) -> any)<>
 
 inferred3: ((s: ~<@inferred3, ...>) -> any)<>
 
-inferred3.square: ((s: any) -> "square"<>)<>
+inferred3.square: ((s: <square, ...>) -> "square"<>)<>
 
-inferred3.circle: ((s: any) -> 1L<>)<>
+inferred3.circle: ((s: <circle, ...>) -> 1L<>)<>
 
 inferred3.default: ((s: any) -> tt<>)<>
 
-[.inf_rect: ((x: any, i: any) -> "element"<>)<>
+[.inf_rect: ((x: <inf_rect, ...>, i: any) -> "element"<>)<>
 
 im_square: "square"<>
 
@@ -278,7 +278,7 @@ expected: "square"
 given: CHR
 expression may be: NA_character_
 
-label.circle: ((x: any) -> tt<>)<>
+label.circle: ((x: <circle, ...>) -> tt<>)<>
 
 l_circle: CHR
 

@@ -6,12 +6,14 @@ open Lang
 let record = ref false
 let input_files = ref []
 
-let usage_msg = "rsem [-record] [-gradual] [-errors {types|witnesses|both}] <file1> [<file2>] ..."
+let usage_msg = "rsem [-record] [-gradual] [-no-restrict-class-overloads] [-errors {types|witnesses|both}] <file1> [<file2>] ..."
 let anon_fun filename = input_files := filename::!input_files
 let speclist =
   [
     ("-record", Arg.Set record, "Record tallying instances into a file") ;
     ("-gradual", Arg.Set Driver.gradual, "Give the dyn type to undefined functions") ;
+    ("-no-restrict-class-overloads", Arg.Clear Driver.restrict_class_overloads,
+     " Infer the type of a class-overload m.cls without assuming its first parameter is of class cls") ;
     ("-errors", Arg.Symbol (["types" ; "witnesses" ; "both"], fun s ->
          Error.style := match s with
            | "witnesses" -> Mlsem.Lang.Error.Witnesses

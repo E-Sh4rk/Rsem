@@ -135,30 +135,34 @@ let unattributed = Rstt.Ty.neg Rstt.Attr.any
    (if any) of every arrow of the function signature [ty] with the values
    [restr] admits (cf. [class_ty]), or that are absent if [restr] requires no
    class. Non-functional types are returned unchanged. *)
-let restrict_first_param restr ty =
+(* [restrict_first_arg restr dom] restricts the first parameter (if any) of the
+   argument type [dom] as [restrict_first_param] does. *)
+let restrict_first_arg restr dom =
   let open Rstt in
-  if restr = [] || is_fun_sig ty |> not then ty else
+  if restr = [] then dom else
   let restr =
     let cty = class_ty restr in
     (if is_required restr then Ty.O.required cty
      else Ty.O.optional (Ty.cup cty unattributed)) |> Ty.F.mk_descr
   in
   let restrict_field fty = Ty.F.cap fty restr in
-  let restrict_dom dom =
-    Arg.destruct dom |> List.map (function
-      | Arg.DefSite ({ pos_named=(name,fty)::ps ; _ } as a) ->
-        Arg.mk { a with pos_named=(name, restrict_field fty)::ps }
-      | Arg.CallSite ({ pos'=fty::ps ; _ } as a) ->
-        Arg.mk' { a with pos'=(restrict_field fty)::ps }
-      | Arg.DefSite a -> Arg.mk a
-      | Arg.CallSite a -> Arg.mk' a
-    ) |> Ty.disj
-  in
+  Arg.destruct dom |> List.map (function
+    | Arg.DefSite ({ pos_named=(name,fty)::ps ; _ } as a) ->
+      Arg.mk { a with pos_named=(name, restrict_field fty)::ps }
+    | Arg.CallSite ({ pos'=fty::ps ; _ } as a) ->
+      Arg.mk' { a with pos'=(restrict_field fty)::ps }
+    | Arg.DefSite a -> Arg.mk a
+    | Arg.CallSite a -> Arg.mk' a
+  ) |> Ty.disj
+
+let restrict_first_param restr ty =
+  let open Rstt in
+  if restr = [] || is_fun_sig ty |> not then ty else
   let restrict_arrows ty =
     if Ty.leq ty Arrow.any && Ty.is_empty ty |> not
     then
       Arrow.dnf ty
-      |> List.map (List.map (fun (dom,codom) -> restrict_dom dom, codom))
+      |> List.map (List.map (fun (dom,codom) -> restrict_first_arg restr dom, codom))
       |> Arrow.of_dnf
     else ty
   in
@@ -238,6 +242,15 @@ let r_name m =
   match m with
   | "[]" -> "[" | "[[]]" -> "[[" | "[]<-" -> "[<-" | "[[]]<-" -> "[[<-"
   | m -> m
+
+(* The name Rsem gives to the R name [str], e.g. of a class-overload: the
+   inverse of [r_name], applied to a prefix of [str], so that R's [\[.cls] and
+   [\[\[<-.cls] are Rsem's [\[\].cls] and [\[\[\]\]<-.cls]. *)
+let rsem_name str =
+  let n = String.length str in
+  if n > 2 && String.sub str 0 2 = "[[" && str.[2] <> ']' then "[[]]" ^ String.sub str 2 (n - 2)
+  else if n > 1 && str.[0] = '[' && str.[1] <> '[' && str.[1] <> ']' then "[]" ^ String.sub str 1 (n - 1)
+  else str
 
 (* The packages R attaches by default, in the order of its search path. *)
 let search_path = ["stats"; "graphics"; "grDevices"; "utils"; "datasets"; "methods"; "base"]
@@ -506,6 +519,7 @@ let generic_of_default (ns, str) t =
    [cls]. *)
 let class_overload_sig cls f = restrict_sig [true, Rstt.Classes.Class cls] f
 let class_overload_ty cls ty = restrict_first_param [true, Rstt.Classes.Class cls] ty
+let class_overload_arg cls dom = restrict_first_arg [true, Rstt.Classes.Class cls] dom
 
 (* ===== Registration of the signatures ===== *)
 

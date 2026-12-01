@@ -647,6 +647,15 @@ let fun_header (id,e) =
     Some ((id, SA.Constructor (c, [lid, SA.Lambda (Some pty, v, body)])), pty)
   | _ -> None
 
+(* The function definition [e], as encoded by [to_mlsem], with the type of its
+   argument mapped by [f]. [e] is returned unchanged if it is not a function
+   definition. *)
+let map_fun_arg f (id,e) =
+  match e with
+  | SA.Constructor (c, [lid, SA.Lambda (Some pty, v, body)]) ->
+    id, SA.Constructor (c, [lid, SA.Lambda (Some (GTy.map f pty), v, body)])
+  | _ -> id, e
+
 let to_mlsem cfg e =
   e |> recognize_const_comparison
     |> encode_short_circuit

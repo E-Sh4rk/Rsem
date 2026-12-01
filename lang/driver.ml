@@ -16,6 +16,10 @@ open Mlsem.Types
    reported as unbound. Set by the [-gradual] flag. *)
 let gradual = ref false
 
+(* When set, the type of a class-overload [m.cls] without a signature is
+   inferred assuming that its first parameter is present and of class [cls]. *)
+let restrict_class_overloads = ref true
+
 module StrMap = Map.Make(String)
 
 (* The type variables written in a signature are universally quantified: they
@@ -125,7 +129,9 @@ let check_header mlast { ty ; decl } =
     end
   | _, _ -> ()
 
-let treat_ast ?(post=Fun.id) v ctx ast =
+(* [pre] transforms the definition before its type is inferred (it is not
+   used when the definition is checked against a signature). *)
+let treat_ast ?(pre=Fun.id) ?(post=Fun.id) v ctx ast =
   let open Mlsem_system.Ast in
   try
     let ctx = match VarMap.find_opt v ctx.senv with
@@ -133,7 +139,7 @@ let treat_ast ?(post=Fun.id) v ctx ast =
       (* The coercions of the annotated local variables must be pushed too, so
          that they guide the reconstruction instead of only constraining the
          type inferred for their definition. *)
-      let mlast = Transform.to_mlsem { env=ctx.tenv } ast
+      let mlast = Transform.to_mlsem { env=ctx.tenv } ast |> pre
         |> push_coercions ~duplicate_arrows:true in
       (* Format.printf "%a@.@." System.Ast.pp mlast ; *)
       let ty = infer ctx mlast |> post |> instantiate_weak in
@@ -319,23 +325,26 @@ let treat_def ctx past =
       | None -> ctx
     in
     let annotated = VarMap.mem v ctx.senv in
-    let ctx = treat_ast v ctx (declared e) |> treat_hoisted e in
+    let name = Option.map MetaEnv.rsem_name name in
+    let cls = match name with
+      | Some str -> StrMap.find_opt (qualified ctx None str) ctx.covl |> Option.map snd
+      | None -> None in
+    (* The type of a class-overload without a signature is inferred assuming
+       its first parameter is of its class (cf. [restrict_class_overloads]). *)
+    let pre = match cls with
+      | Some cls when !restrict_class_overloads ->
+        Transform.map_fun_arg (MetaEnv.class_overload_arg cls)
+      | _ -> Fun.id in
+    let ctx = treat_ast ~pre v ctx (declared e) |> treat_hoisted e in
     (* The type inferred for a class-overload or a default method without a
        signature is an overload of its generic, as a signature would be (cf.
        [add_sig]); one with a signature is already. That of a class-overload is
        first restricted to its class, as [build_sig] does for a signature. *)
     begin match name with
     | Some str when not annotated && MetaEnv.mem v ctx.tenv ->
-      (* R names the methods of the subsets [\[.cls] and [\[\[.cls], Rsem
-         [\[\].cls] and [\[\[\]\].cls] (cf. [MetaEnv.r_name]). *)
-      let str =
-        let n = String.length str in
-        if n > 2 && String.sub str 0 2 = "[[" && str.[2] <> ']' then "[[]]" ^ String.sub str 2 (n - 2)
-        else if n > 1 && str.[0] = '[' && str.[1] <> '[' && str.[1] <> ']' then "[]" ^ String.sub str 1 (n - 1)
-        else str in
       let _, gty = TyScheme.get (MetaEnv.get v ctx.tenv) in
-      let gty = match StrMap.find_opt (qualified ctx None str) ctx.covl with
-        | Some (_, cls) -> MetaEnv.class_overload_ty cls gty
+      let gty = match cls with
+        | Some cls -> MetaEnv.class_overload_ty cls gty
         | None -> gty in
       add_to_generic ~inferred:true ctx None str (MetaEnv.SigTy gty)
     | _ -> ctx
