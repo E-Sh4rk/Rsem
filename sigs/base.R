@@ -313,6 +313,15 @@
 #| new base::(/) @ factor
 #| new base::([) @ factor
 #| new base::([[) @ factor
+# The subsets of data frames and tables. `AsIs` comes last: `I` puts it before
+# the other classes (`I(df)` is an `AsIs` and a `data.frame`), so that its
+# method is the one R runs, and the class-overload declared last is the one
+# Rsem picks for a value that has several of these classes.
+#| new base::([) @ data.frame
+#| new base::([[) @ data.frame
+#| new base::([<-) @ data.frame
+#| new base::([) @ table
+#| new base::([) @ AsIs
 
 
 # ========== Arithmetic ==========
@@ -1301,6 +1310,27 @@
 #| base::([[.factor) : (x:v('a)<factor, `c> with { levels: 'l, any }, ...: dbl|CHR) -> v1('a)<factor, `c> with { levels: 'l, any }
 #|                    && (x:v('a)<factor, `c>, ...: dbl|CHR) -> v1('a)<factor, `c>
 #| base::([[.factor) : (x:{any}<factor, ...>, ...: dbl|CHR) -> any
+
+# A data frame subset by a single index is the data frame of the selected
+# columns, which keeps the classes of `x` (`df[i, j]` can be a data frame or a
+# column: the fallback signature gives it `any`). Its `[[` is the one of a
+# list, and an assignment keeps the classes too, whatever it assigns.
+#| base::([.data.frame) : (x:{'a}<data.frame, `c>, i:dbl|CHR) -> {'a}<data.frame, `c> with { names: CHR, any }
+#| base::([[.data.frame) : (x:{'a}<data.frame, ...>, i:dbl) -> 'a
+#| base::([[.data.frame) : (x:{'a}<data.frame, ...>, i:CHR) -> 'a|null
+#| base::([[.data.frame) : (x:{ #k:'a, any }<data.frame, ...>, k: #k) -> 'a
+#| base::([<-.data.frame) : (x:{any}<data.frame, `c>, ...: dbl|CHR, v:any) -> { any }<data.frame, `c> with { names: CHR, any }
+
+# A table keeps its class when the subset keeps its dimensions (`t2[1:2, ]`
+# of a two-way table), and is otherwise a vector without class (`t1[1]`,
+# `t2[1, ]`).
+#| base::([.table) : (x:v('a)<table>, ...: dbl|CHR, drop:lgl1?) -> v('a)<> | v('a)<table>
+
+# `[.AsIs` is `I(NextMethod())`: the subset of the next method, its only class
+# being `AsIs` (the default subset drops the others). With another class, the
+# next method may be that class's: the fallback signature gives it `any`.
+#| base::([.AsIs) : (x:v('a)<AsIs>, ...: dbl|CHR) -> v('a)<AsIs>
+#| base::([.AsIs) : (x:{'a}<AsIs>, ...: dbl|CHR) -> {'a}<AsIs>
 
 # `getRversion` is not declared. A version is a list of integer vectors, which
 # compares with a string through its `Ops` method: as a class-overload of the
