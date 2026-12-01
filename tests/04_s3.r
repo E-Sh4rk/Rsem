@@ -168,6 +168,20 @@ lc_true <- inherits(lc_structure, "square")
 lc_false <- inherits(lc_structure, "circle")
 lc_is <- function(x) methods::is(x, "square")
 lc_any <- function(x, cl) inherits(x, cl)
+# Several classes, given as a vector of literals (or a local variable bound to
+# one), set them all (cf. [class_assignment] in transform.ml). With the
+# classes of the value itself, they are added to them: with `class`, a value
+# without class attribute also gets its implicit class.
+lc_several <- function(x) { class(x) <- c("square", "circle") ; x }
+lc_several_st <- structure(list(side = 2), class = c("square", "circle"))
+lc_several_attrs <- function(x) structure(x, names = "a", class = c("square", "circle"))
+lc_several_var <- function(x) { cl <- c("square", "circle") ; class(x) <- cl ; x }
+lc_several_reassigned <- function(x) { cl <- c("square", "circle") ; cl <- c(cl, "x") ; class(x) <- cl ; x }
+lc_add_old <- function(x) { class(x) <- c("square", oldClass(x)) ; x }
+lc_add <- function(x) { class(x) <- c(class(x), "square") ; x }
+lc_add_st <- function(x) structure(x, class = c("square", class(x)))
+lc_several_true <- inherits(lc_several_st, "circle")
+lc_several_dispatch <- inferred3(structure(list(side = 2), class = c("square", "circle")))
 
 # ========== Return type of a method ==========
 

@@ -107,7 +107,7 @@ dots_encoding: ∀'a,`a. ((...: ('a, `a)) -> @(...: ('a, `a)))<>
 test_dots1: Untypeable: untypeable coercion
 Line 198, characters 14-131073
 expected: { `r }
-given: list<> | 'I1718
+given: list<> | 'I1708
 expression may be: new.env()
 
 test_dots2: ∀'a. (...: 'a) -> { 'a }
@@ -266,6 +266,28 @@ lc_is: (((x: <square, ...>) -> tt<>) & ((x: <~square, ...>) -> ff<>) & ((x: any)
 
 lc_any: ((x: any, cl: CHR) -> LGL1<>)<>
 
+lc_several: ∀'a. ((x: 'a<...>) -> 'a<square, circle>)<>
+
+lc_several_st: { side: 2.<> }<square, circle>
+
+lc_several_attrs: ∀'a. ((x: 'a<...>) -> 'a<square, circle>)<>
+
+lc_several_var: ∀'a. ((x: 'a<...>) -> 'a<square, circle>)<>
+
+lc_several_reassigned: ∀'a. ((x: 'a<...>) -> 'a<...>)<>
+
+lc_add_old: ∀'a,`a. ((x: 'a<?square, `a>) -> 'a<square, `a>)<>
+
+lc_add: ∀'a,`a. (((x: 'a<> | 'a<?square, `a>) -> 'a<square, ...>) &
+ ((x: 'a<?square, `a> & ~<>) -> 'a<square, `a>))<>
+
+lc_add_st: ∀'a,`a. (((x: 'a<> | 'a<?square, `a>) -> 'a<square, ...>) &
+ ((x: 'a<?square, `a> & ~<>) -> 'a<square, `a>))<>
+
+lc_several_true: tt<>
+
+lc_several_dispatch: 1L<>
+
 l_square: "square"
 
 l_default: lgl1
@@ -273,7 +295,7 @@ l_default: lgl1
 l_unknown: (x: dbl1<@label, ...>) -> CHR
 
 l_precise: Untypeable: untypeable coercion
-Line 193, characters 25-33
+Line 207, characters 25-33
 expected: "square"
 given: CHR
 expression may be: NA_character_
@@ -288,7 +310,7 @@ c_unknown: (((x: <@clone, ...>) -> dbl<circle, ...> | dbl<square, ...>) &
 chr_unknown: (x: <@as.character, ...>) -> CHR
 
 chr_precise: Untypeable: untypeable coercion
-Line 211, characters 27-42
+Line 225, characters 27-42
 expected: empty
 given: CHR
 expression may be: NA_character_
@@ -346,7 +368,7 @@ plain_list: "b"<>
 plain_round: dbl1<>
 
 next_val: Untypeable: untypeable coercion
-Line 260, characters 24-29
+Line 274, characters 24-29
 expected: dbl1
 given: (DBL | INT)<difftime> | (DBL | INT)<ts, ...> | DBL1<~@"+", ...> | LGL<> | dbl<Date, ...> | <POSIXt, ...>
 expression may be: structure(new.env(), class = "POSIXt")

@@ -229,42 +229,6 @@ module AttrConstr = struct
     )
 end
 
-(* Transformations *)
-
-let recognize_const_comparison e =
-  let f e =
-    match e with
-    | id, (Binop (v, e, (_, Const c)) | Binop (v, (_, Const c), e))
-      when Variable.equal v Defs.BuiltinOp.eq ->
-        let exact, ty = typeof_const_comp c in
-        id, TyCheck { e ; ty ; sufficient=exact ; necessary=true }
-    | id, (Binop (v, e, (_, Const c)) | Binop (v, (_, Const c), e))
-      when Variable.equal v Defs.BuiltinOp.neq ->
-        let exact, ty = typeof_const_comp c in
-        id, TyCheck { e ; ty=Ty.neg ty ; sufficient=true ; necessary=exact }
-    | e -> e
-  in
-  map f e
-
-(* [e1 && e2] is [if (e1) (if (e2) TRUE else FALSE) else FALSE], and
-   [e1 || e2] is [if (e1) TRUE else (if (e2) TRUE else FALSE)]: the inner [if]
-   coerces [e2] to a logical scalar.
-   Limitation: [NA] is not modelled. [tobool] maps it to [TRUE | FALSE], so e.g.
-   [TRUE && NA] gets type [TRUE | FALSE] while R evaluates it to [NA]. *)
-let encode_short_circuit e =
-  let f e =
-    let tt () = Eid.unique (), Const (CLgl true) in
-    let ff () = Eid.unique (), Const (CLgl false) in
-    let coerce e = Eid.unique (), Ite (e, tt (), ff ()) in
-    match e with
-    | id, Binop (v, e1, e2) when Variable.equal v Defs.BuiltinOp.and_ ->
-      id, Ite (e1, coerce e2, ff ())
-    | id, Binop (v, e1, e2) when Variable.equal v Defs.BuiltinOp.or_ ->
-      id, Ite (e1, tt (), coerce e2)
-    | e -> e
-  in
-  map f e
-
 (* Conversion to Mlsem AST *)
 
 let rec rem_n_first n lst =
@@ -302,8 +266,221 @@ let alt_error (err:Mlsem.Lang.Error.t) =
 
 type cfg = { env : MetaEnv.t }
 
+(* ===== Setting several classes =====
+
+   The signatures of [class<-] and [structure] resolve a class given as a
+   literal string (the label variable [#c]), but not a vector of them:
+   [c("a", "b")] is a [CHR] whose strings are lost. The applications that set
+   the classes to such a vector, written [c(...)] in the call or bound to a
+   local variable, are thus rewritten into the application of an arrow built
+   for these classes (cf. [encode_class_assignment]):
+   - [class(x) <- c("a", "b")]: ['a<...> --> 'a<a, b>];
+   - [class(x) <- c("a", oldClass(x))]: the classes are added to those of [x],
+     ['a<`C> --> 'a<a, `C>];
+   - [class(x) <- c("a", class(x))]: the same, but [class] gives the implicit
+     class of a value without class attribute (e.g. ["numeric"]), which then
+     becomes one of its classes: ['a<> --> 'a<a, ...>].
+   The same for [oldClass<-] and the [class] argument of [structure].
+*)
+
+type class_elt = CLit of string | COwn of [ `Old | `Implicit ]
+
+(* The variables of base R that [v] can be, compared physically. *)
+let is_base cfg name v =
+  match MetaEnv.ns_find "base" name cfg.env with
+  | Some v' -> Variable.equal v v'
+  | None -> false
+
+(* The classes of [v], the vector a class is set to.
+   If using classes from class call, [target] is the variable we 
+   take the classes from. 
+   [consts] gives the classes of the local variables bound to such a vector
+   of literals. *)
+let class_vector cfg consts target (v:Ast.e) =
+  let own (e:Ast.e) =
+    match target, snd e with
+    | Some x, Call ((_, Id f), [(MetaEnv.Positional, Some (_, Id x'))])
+      when Variable.equal x x' ->
+      if is_base cfg "class" f then Some (COwn `Implicit)
+      else if is_base cfg "oldClass" f then Some (COwn `Old)
+      else None
+    | _ -> None
+  in
+  let elt (e:Ast.e) =
+    match snd e with
+    | Const (CChr str) -> Some (CLit str)
+    | _ -> own e
+  in
+  match snd v with
+  | Call ((_, Id c), (_::_ as args)) when is_base cfg "c" c ->
+    let elts = args |> List.map (function
+      | MetaEnv.Positional, Some e -> elt e
+      | _ -> None) in
+    if List.for_all Option.is_some elts then Some (List.map Option.get elts) else None
+  | Id v -> VarMap.find_opt v consts |> Option.map (List.map (fun s -> CLit s))
+  | _ -> None
+
+(* The type of the operation setting the classes [elts] on a value: with
+   ['a] the value and [`C] its classes,
+   - ['a<...> --> 'a<lits>] without the classes of the value;
+   - ['a<`C> --> 'a<lits, `C>] with them ([oldClass(x)]);
+   - [('a<`C> & ~<>) --> 'a<lits, `C>) & ('a<> --> 'a<lits, ...>)] with
+     them or its implicit class ([class(x)]). *)
+let class_setter elts =
+  let open Rstt in
+  let lits = elts |> List.filter_map (function CLit s -> Some s | COwn _ -> None)
+             |> List.sort_uniq String.compare in
+  let own = elts |> List.filter_map (function COwn k -> Some k | CLit _ -> None) in
+  let a = Builder.TVar (Var.mk "a") and c = RowVar.mk "C" in
+  let classes pos tail =
+    Builder.CClasses { Classes.pos = List.map (fun s -> Classes.L (Classes.Class s, [])) pos ;
+                       neg = [] ; unk = [] ; tail } in
+  let attr content classes = Builder.TAttr { Attr.content ; classes ; attrs = Builder.TAny } in
+  let exactly = Classes.Tail (Classes.AbsentOr, []) in
+  let row = Classes.Tail (Classes.Exactly, [[c], []]) in
+  let ty =
+    match own with
+    | [] -> Builder.TCArrow (attr a Builder.CAny, attr a (classes lits exactly))
+    | ks when List.mem `Implicit ks ->
+      let classed = Builder.TCap (attr a (classes [] row), Builder.TNeg (attr Builder.TAny (classes [] exactly))) in
+      Builder.TCap (Builder.TCArrow (classed, attr a (classes lits row)),
+                    Builder.TCArrow (attr a (classes [] exactly), attr a (classes lits Classes.Unknown)))
+    | _ -> Builder.TCArrow (attr a (classes [] row), attr a (classes lits row))
+  in
+  Defs.build ty |> Defs.gen
+
+(* The local variables declared in [e] with their classes. 
+  The parameters and the variables
+   of the loops are left out, as they are bound otherwise. *)
+let class_consts cfg (e:Ast.e) =
+  let assigns = ref VarMap.empty and locals = ref VarSet.empty and excluded = ref VarSet.empty in
+  let exclude v = excluded := VarSet.add v !excluded in
+  let collect ((_, e') as e : Ast.e) =
+    (match e' with
+     | VarAssign (v, rhs) ->
+       let rhss = VarMap.find_opt v !assigns |> Option.value ~default:[] in
+       assigns := VarMap.add v (rhs::rhss) !assigns
+     | Declare (v, _) -> locals := VarSet.add v !locals
+     | Let (v, _, _) | For (Some v, _, _) -> exclude v
+     | Function (ps, _) ->
+       ps |> List.iter (function NoDefault v | Default (v, _) -> exclude v | Ellipsis -> ())
+     | _ -> ()) ;
+    e
+  in
+  ignore (Ast.map collect e) ;
+  VarMap.fold (fun v rhss consts ->
+    match rhss with
+    | [rhs] when VarSet.mem v !locals && not (VarSet.mem v !excluded) ->
+      (match class_vector cfg VarMap.empty None rhs with
+       | Some elts -> VarMap.add v (elts |> List.filter_map (function CLit s -> Some s | COwn _ -> None)) consts
+       | None -> consts)
+    | _ -> consts) !assigns VarMap.empty
+
+(* The value [x] and the classes [elts] an application [f(args)] sets, if it
+   sets them to a vector [class_vector] knows.
+   A single literal is left to the signatures is already handled by signatures
+in sigs/base.R, which use the label variables. *)
+let class_assignment cfg consts (f:Ast.e) args =
+  let target (x:Ast.e) = match snd x with Id v -> Some v | _ -> None in
+  let known x v =
+    match snd v with
+    | Const _ -> None
+    | _ -> class_vector cfg consts (target x) v |> Option.map (fun elts -> x, elts)
+  in
+  match snd f with
+  | Id fv when is_base cfg "class<-" fv || is_base cfg "oldClass<-" fv ->
+    begin match args with
+    | [(MetaEnv.Positional, Some x); ((MetaEnv.Positional | Named ("v" | "value")), Some v)] ->
+      known x v
+    | _ -> None
+    end
+  | Id fv when is_base cfg "structure" fv ->
+    let is_class = function MetaEnv.Named "class", Some _ -> true | _ -> false in
+    begin match List.partition is_class args with
+    | [(_, Some v)], rest ->
+      let data, others = match rest with
+        | (MetaEnv.Positional, Some x)::others -> Some x, others
+        | _ -> None, rest in
+      begin match data, others with
+      | Some x, [] -> known x v
+      | Some x, _ ->
+        (* The classes of [x] are those of [.Data]. *)
+        known x v |> Option.map (fun (_, elts) -> (Eid.unique (), Call (f, rest)), elts)
+      | None, _ -> None
+      end
+    | _ -> None
+    end
+  | _ -> None
+
+(* ===== Rewritings =====
+
+   A rewriting recognizes a specific pattern at the root of an expression and
+   replaces it by an equivalent expression whose encoding is better typed.
+   [r cfg prog] is the rewriting [r] for the expression [prog] being converted
+   by [to_mlsem]: it is computed once for [prog] (partial application), which
+   can thus be analysed beforehand (cf. [encode_class_assignment]). It is then
+   applied to the root of each sub-expression of [prog], before its conversion,
+   giving [None] if it does not recognize it. A rewriting must not give an
+   expression that it recognizes again. *)
+
+type rewriting = cfg -> Ast.e -> Ast.e -> Ast.e option
+
+(* [e == c] and [e != c], for a constant [c], are type tests on [e]. *)
+let recognize_const_comparison : rewriting = fun _ _ e ->
+  match e with
+  | id, (Binop (v, e, (_, Const c)) | Binop (v, (_, Const c), e))
+    when Variable.equal v Defs.BuiltinOp.eq ->
+    let exact, ty = typeof_const_comp c in
+    Some (id, TyCheck { e ; ty ; sufficient=exact ; necessary=true })
+  | id, (Binop (v, e, (_, Const c)) | Binop (v, (_, Const c), e))
+    when Variable.equal v Defs.BuiltinOp.neq ->
+    let exact, ty = typeof_const_comp c in
+    Some (id, TyCheck { e ; ty=Ty.neg ty ; sufficient=true ; necessary=exact })
+  | _ -> None
+
+(* [e1 && e2] is [if (e1) (if (e2) TRUE else FALSE) else FALSE], and
+   [e1 || e2] is [if (e1) TRUE else (if (e2) TRUE else FALSE)]: the inner [if]
+   coerces [e2] to a logical scalar.
+   Limitation: [NA] is not modelled. [tobool] maps it to [TRUE | FALSE], so e.g.
+   [TRUE && NA] gets type [TRUE | FALSE] while R evaluates it to [NA]. *)
+let encode_short_circuit : rewriting = fun _ _ e ->
+  let tt () = Eid.unique (), Const (CLgl true) in
+  let ff () = Eid.unique (), Const (CLgl false) in
+  let coerce e = Eid.unique (), Ite (e, tt (), ff ()) in
+  match e with
+  | id, Binop (v, e1, e2) when Variable.equal v Defs.BuiltinOp.and_ ->
+    Some (id, Ite (e1, coerce e2, ff ()))
+  | id, Binop (v, e1, e2) when Variable.equal v Defs.BuiltinOp.or_ ->
+    Some (id, Ite (e1, tt (), coerce e2))
+  | _ -> None
+
+(* The applications setting several classes (cf. [class_assignment]) are the
+   application of [class_setter] to the value whose classes are set. *)
+let encode_class_assignment : rewriting = fun cfg prog ->
+  let consts = class_consts cfg prog in
+  function
+  | id, Call (f, args) ->
+    class_assignment cfg consts f args |> Option.map (fun (x, elts) ->
+      id, CustomApp { name="classes" ; ty=class_setter elts ; e=x })
+  | _ -> None
+
+let rewritings = [ recognize_const_comparison ; encode_short_circuit ; encode_class_assignment ]
+
+(* The rewriting of the root of the sub-expressions of [prog]: the first
+   rewriting that recognizes it is applied, until none does. *)
+let rewrite cfg prog =
+  let rs = rewritings |> List.map (fun r -> r cfg prog) in
+  let rec aux e =
+    match List.find_map (fun r -> r e) rs with
+    | Some e -> aux e
+    | None -> e
+  in
+  aux
+
 let to_mlsem (cfg:cfg) e =
-  let rec aux (eid,e) =
+  let rewrite = rewrite cfg e in
+  let rec aux e =
+    let (eid, e) = rewrite e in
     match e with
     | Const c -> eid, A.Value (typeof_const c |> GTy.mk)
     | Id v -> eid, A.Var v
@@ -540,6 +717,8 @@ let to_mlsem (cfg:cfg) e =
       let tt = Eid.unique (), A.Value tt in
       let ff = Eid.unique (), A.Value ff in
       eid, A.Ite (e, ty, (if sufficient then tt else bb), (if necessary then ff else bb))
+    | CustomApp {name;ty;e} ->
+      eid, A.Operation (SA.OCustom { oname=name ; ofun=Fun.const ty ; ogen=false }, aux e)
     | Function (ps, e) ->
       let has_ell = List.mem Ellipsis ps in
       let rec treat_params only_nopos ps =
@@ -657,7 +836,4 @@ let map_fun_arg f (id,e) =
   | _ -> id, e
 
 let to_mlsem cfg e =
-  e |> recognize_const_comparison
-    |> encode_short_circuit
-    |> to_mlsem cfg
-    |> Mlsem.Lang.Transform.transform
+  to_mlsem cfg e |> Mlsem.Lang.Transform.transform
