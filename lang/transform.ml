@@ -327,9 +327,9 @@ let is_base cfg name v =
   | Some v' -> Variable.equal v v'
   | None -> false
 
-(* The classes of [v], the vector a class is set to, if it is [c(...)] of
-   string literals and of the classes ([class(x)] or [oldClass(x)]) of the
-   value [x] it is set on: the latter only when [x] is a variable ([target]).
+(* The classes of [v], the vector a class is set to.
+   If using classes from class call, [target] is the variable we 
+   take the classes from. 
    [consts] gives the classes of the local variables bound to such a vector
    of literals. *)
 let class_vector cfg consts target (v:Ast.e) =
@@ -385,9 +385,8 @@ let class_setter elts =
   in
   Defs.build ty |> Defs.gen
 
-(* The local variables (declared in [e]: a global one may be assigned
-   elsewhere) bound once, to [c(...)] of string literals, and never assigned
-   again (nor through [<<-]): their classes. The parameters and the variables
+(* The local variables declared in [e] with their classes. 
+  The parameters and the variables
    of the loops are left out, as they are bound otherwise. *)
 let class_consts cfg (e:Ast.e) =
   let assigns = ref VarMap.empty and locals = ref VarSet.empty and excluded = ref VarSet.empty in
@@ -414,10 +413,9 @@ let class_consts cfg (e:Ast.e) =
     | _ -> consts) !assigns VarMap.empty
 
 (* The value [x] and the classes [elts] an application [f(args)] sets, if it
-   sets them to a vector [class_vector] knows: the replacement functions
-   [class<-] and [oldClass<-], and [structure] with a [class] argument (the
-   other attributes being set by [structure] without it). A single literal is
-   left to the signatures. *)
+   sets them to a vector [class_vector] knows.
+   A single literal is left to the signatures is already handled by signatures
+in sigs/base.R, which use the label variables. *)
 let class_assignment cfg consts (f:Ast.e) args =
   let target (x:Ast.e) = match snd x with Id v -> Some v | _ -> None in
   let known x v =
