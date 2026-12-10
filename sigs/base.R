@@ -929,12 +929,12 @@
 # Drawing one element gives a scalar; the size being a literal, the singleton
 # type of the argument is enough to say so. A single number `n` (at least 1)
 # is not drawn from, but stands for `1:n`. Drawing from `NULL` is an error.
-#| base::sample : (x:v('a) \ (INT1|DBL1), size:1) -> v1('a)
-#|             && (x:v('a) \ (INT1|DBL1), size:dbl1?) -> v('a)
-#| base::sample : (x:INT1|DBL1, size:1) -> (INT1|DBL1)<>
-#|             && (x:INT1|DBL1, size:dbl1?) -> (INT|DBL)<>
-#| base::sample : (x:{'a}, size:dbl1?) -> {'a}
-#| base::sample : (x:null, size:1) -> empty
+#| base::sample : (x:v('a) \ (INT1|DBL1), size:1, replace:lgl1?, prob:dbl|null?) -> v1('a)
+#|             && (x:v('a) \ (INT1|DBL1), size:dbl1?, replace:lgl1?, prob:dbl|null?) -> v('a)
+#| base::sample : (x:INT1|DBL1, size:1, replace:lgl1?, prob:dbl|null?) -> (INT1|DBL1)<>
+#|             && (x:INT1|DBL1, size:dbl1?, replace:lgl1?, prob:dbl|null?) -> (INT|DBL)<>
+#| base::sample : (x:{'a}, size:dbl1?, replace:lgl1?, prob:dbl|null?) -> {'a}
+#| base::sample : (x:null, size:1, replace:lgl1?, prob:dbl|null?) -> empty
 
 # ========== Bitwise ==========
 
@@ -1061,8 +1061,8 @@
 #|             && (...: any, collapse:chr1) -> CHR1<>
 #|             && (...: any, collapse:(chr1|null)?) -> CHR<>
 
-#| base::nchar : (x:chr1, type:CHR1?) -> INT1<>
-#|            && (x:chr, type:CHR1?) -> INT<>
+#| base::nchar : (x:chr1, type:CHR1?, allowNA:lgl1?, keepNA:lgl1?) -> INT1<>
+#|            && (x:chr, type:CHR1?, allowNA:lgl1?, keepNA:lgl1?) -> INT<>
 #| base::substring : (text:chr1, first:dbl1, last:dbl1?) -> CHR1<>
 #|                && (text:chr, first:dbl, last:dbl?) -> CHR<>
 #| base::substr : (x:chr1, start:dbl1, stop:dbl1) -> CHR1<>
@@ -1081,8 +1081,8 @@
 #|              && (x:chr|null) -> CHR<>
 #| base::enc2utf8 : (x:CHR1) -> CHR1<>
 #|               && (x:CHR) -> CHR<>
-#| base::trimws : (x:chr1, which:CHR1?) -> CHR1<>
-#|             && (x:chr, which:CHR1?) -> CHR<>
+#| base::trimws : (x:chr1, which:CHR1?, whitespace:chr1?) -> CHR1<>
+#|             && (x:chr, which:CHR1?, whitespace:chr1?) -> CHR<>
 # Quotes each element of `x` (after `as.character`).
 #| base::sQuote : (x:vec1, q:any?) -> CHR1<>
 #|             && (x:any, q:any?) -> CHR<>
@@ -1142,15 +1142,15 @@
 
 # ========== Regular expressions ==========
 
-#| base::grepl : (pattern:chr1, x:chr1, ignore.case:lgl1?, perl:lgl1?, fixed:lgl1?) -> LGL1<>
-#|            && (pattern:chr1, x:chr, ignore.case:lgl1?, perl:lgl1?, fixed:lgl1?) -> LGL<>
+#| base::grepl : (pattern:chr1, x:chr1, ignore.case:lgl1?, perl:lgl1?, fixed:lgl1?, useBytes:lgl1?) -> LGL1<>
+#|            && (pattern:chr1, x:chr, ignore.case:lgl1?, perl:lgl1?, fixed:lgl1?, useBytes:lgl1?) -> LGL<>
 # The positions of the matches, or the matching elements with `value = TRUE`.
 #| base::grep : (pattern:chr1, x:chr|null, ignore.case:lgl1?, perl:lgl1?, value:ff?, fixed:lgl1?, useBytes:lgl1?, invert:lgl1?) -> INT<>
 #| base::grep : (pattern:chr1, x:chr|null, ignore.case:lgl1?, perl:lgl1?, value:tt, fixed:lgl1?, useBytes:lgl1?, invert:lgl1?) -> CHR<>
-#| base::sub : (pattern:chr1, replacement:chr1, x:chr1, ignore.case:lgl1?, perl:lgl1?, fixed:lgl1?) -> CHR1<>
-#|          && (pattern:chr1, replacement:chr1, x:chr, ignore.case:lgl1?, perl:lgl1?, fixed:lgl1?) -> CHR<>
-#| base::gsub : (pattern:chr1, replacement:chr1, x:chr1, ignore.case:lgl1?, perl:lgl1?, fixed:lgl1?) -> CHR1<>
-#|           && (pattern:chr1, replacement:chr1, x:chr, ignore.case:lgl1?, perl:lgl1?, fixed:lgl1?) -> CHR<>
+#| base::sub : (pattern:chr1, replacement:chr1, x:chr1, ignore.case:lgl1?, perl:lgl1?, fixed:lgl1?, useBytes:lgl1?) -> CHR1<>
+#|          && (pattern:chr1, replacement:chr1, x:chr, ignore.case:lgl1?, perl:lgl1?, fixed:lgl1?, useBytes:lgl1?) -> CHR<>
+#| base::gsub : (pattern:chr1, replacement:chr1, x:chr1, ignore.case:lgl1?, perl:lgl1?, fixed:lgl1?, useBytes:lgl1?) -> CHR1<>
+#|           && (pattern:chr1, replacement:chr1, x:chr, ignore.case:lgl1?, perl:lgl1?, fixed:lgl1?, useBytes:lgl1?) -> CHR<>
 # regexpr returns the match position, carrying the match geometry as attributes.
 # The capture groups are only reported by the Perl engine (and only when the
 # pattern has some, which is assumed).
@@ -1349,7 +1349,7 @@
 #| base::invisible : ( x:'a ) -> 'a
 #| base::invisible : () -> null
 #| base::stdout : () -> INT1<terminal, connection>
-#| base::write : ( x:any, file:(<connection, ...>|chr1)? ) -> null
+#| base::write : ( x:any, file:(<connection, ...>|chr1)?, ncolumns:dbl1?, append:lgl1?, sep:chr1? ) -> null
 #| base::cat : ( ...: any, file:any?, sep:CHR?, fill:any?, labels:CHR?, append:lgl1? ) -> null
 #| base::sink : ( file:any?, append:lgl1?, type:CHR1?, split:lgl1? ) -> null
 #| base::open : ( con:<connection, ...>, ...: any ) -> null
