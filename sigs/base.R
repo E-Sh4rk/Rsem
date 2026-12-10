@@ -833,8 +833,8 @@
 #| base::diag : (x:dbl?, nrow:dbl1?, ncol:dbl1?, names:lgl1?) -> dbl<> with { dim: INT?, dimnames: list?, names: CHR?, any }
 
 # `as.data.frame` is generic; every method gives a data frame.
-#| base::as.data.frame : (x:any, ...: any) -> { any }<data.frame> with { names: CHR, any }
-#| base::data.frame : (...: any, row.names:any?, check.rows:lgl1?, check.names:lgl1?, fix.empty.names:lgl1?, stringsAsFactors:lgl1?) -> { any }<data.frame> with { names: CHR, any }
+#| base::as.data.frame : (x:any, ...: any) -> { any }<data.frame> with { any }
+#| base::data.frame : (...: any, row.names:any?, check.rows:lgl1?, check.names:lgl1?, fix.empty.names:lgl1?, stringsAsFactors:lgl1?) -> { any }<data.frame> with { any }
 # `summary` is generic: its methods give objects of their own classes, of
 # which the type says nothing (`dyn`: e.g. `summary(fit)$coefficients`).
 #| base::summary : (object:any, ...: any) -> dyn
@@ -1315,11 +1315,11 @@
 # columns, which keeps the classes of `x` (`df[i, j]` can be a data frame or a
 # column: the fallback signature gives it `any`). Its `[[` is the one of a
 # list, and an assignment keeps the classes too, whatever it assigns.
-#| base::([.data.frame) : (x:{'a}<data.frame, `c>, i:dbl|CHR) -> {'a}<data.frame, `c> with { names: CHR, any }
+#| base::([.data.frame) : (x:{'a}<data.frame, `c>, i:dbl|CHR) -> {'a}<data.frame, `c> with { any }
 #| base::([[.data.frame) : (x:{'a}<data.frame, ...>, i:dbl) -> 'a
 #| base::([[.data.frame) : (x:{'a}<data.frame, ...>, i:CHR) -> 'a|null
 #| base::([[.data.frame) : (x:{ #k:'a, any }<data.frame, ...>, k: #k) -> 'a
-#| base::([<-.data.frame) : (x:{any}<data.frame, `c>, ...: dbl|CHR, v:any) -> { any }<data.frame, `c> with { names: CHR, any }
+#| base::([<-.data.frame) : (x:{any}<data.frame, `c>, ...: dbl|CHR, v:any) -> { any }<data.frame, `c> with { any }
 
 # A table keeps its class when the subset keeps its dimensions (`t2[1:2, ]`
 # of a two-way table), and is otherwise a vector without class (`t1[1]`,

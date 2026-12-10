@@ -68,10 +68,10 @@
 # ========== Input and output ==========
 
 # A data frame read from a file (or a connection, or `text`).
-#| utils::read.table : (file:any?, ...: any) -> { any }<data.frame> with { names: CHR, any }
-#| utils::read.csv : (file:any, ...: any) -> { any }<data.frame> with { names: CHR, any }
-#| utils::read.csv2 : (file:any, ...: any) -> { any }<data.frame> with { names: CHR, any }
-#| utils::read.delim : (file:any, ...: any) -> { any }<data.frame> with { names: CHR, any }
+#| utils::read.table : (file:any?, ...: any) -> { any }<data.frame> with { any }
+#| utils::read.csv : (file:any, ...: any) -> { any }<data.frame> with { any }
+#| utils::read.csv2 : (file:any, ...: any) -> { any }<data.frame> with { any }
+#| utils::read.delim : (file:any, ...: any) -> { any }<data.frame> with { any }
 # Writes a data frame (or a matrix) to a file; `NULL` (invisibly).
 #| utils::write.table : (x:any, file:any?, ...: any) -> null
 #| utils::write.csv : (x:any, file:any?, ...: any) -> null
@@ -103,7 +103,7 @@
 #| utils::tar : (tarfile:any, files:CHR|null?, ...: any) -> INT1<>
 #| utils::zip : (zipfile:CHR1, files:CHR, flags:chr1?, extras:chr?, zip:CHR1?) -> INT1<>
 #| utils::unzip : (zipfile:CHR1, files:CHR|null?, list:ff?, ...: any) -> CHR<>
-#| utils::unzip : (zipfile:CHR1, files:CHR|null?, list:tt, ...: any) -> { any }<data.frame> with { names: CHR, any }
+#| utils::unzip : (zipfile:CHR1, files:CHR|null?, list:tt, ...: any) -> { any }<data.frame> with { any }
 # Percent-encodes the characters of the URLs.
 #| utils::URLencode : (URL:CHR1, reserved:lgl1?, repeated:lgl1?) -> CHR1<>
 #|                 && (URL:CHR, reserved:lgl1?, repeated:lgl1?) -> CHR<>
@@ -157,4 +157,4 @@
 #| utils::getSrcref : (x:any) -> dyn
 # The parse data of a srcfile: a data frame of the tokens, `NULL` without
 # one.
-#| utils::getParseData : (x:any, includeText:any?) -> { any }<data.frame> with { names: CHR, any } | null
+#| utils::getParseData : (x:any, includeText:any?) -> { any }<data.frame> with { any } | null

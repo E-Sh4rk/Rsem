@@ -196,7 +196,7 @@
 # model, says nothing (as `summary`'s).
 #| stats::predict : (object:any, ...: any) -> dyn
 # The data frame of the variables of a model, with its `terms`.
-#| stats::model.frame : (formula:any, ...: any) -> { any }<data.frame> with { names: CHR, terms: any, any }
+#| stats::model.frame : (formula:any, ...: any) -> { any }<data.frame> with { terms: any, any }
 # The diagonal of the hat matrix of a model.
 #| stats::hatvalues : (model:any, ...: any) -> DBL<>
 # A link function of a GLM family (`"logit"`, ...): its functions and name.
