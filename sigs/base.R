@@ -214,7 +214,7 @@
 #| method base::droplevels
 #| method base::duplicated : LGL
 #| method base::flush
-#| method base::format : CHR
+#| method base::format : CHR | { any }<data.frame, ...>
 #| method base::getDLLRegisteredRoutines
 #| method base::is.na<-
 #| method base::isSymmetric : LGL1
@@ -318,6 +318,7 @@
 # method is the one R runs, and the class-overload declared last is the one
 # Rsem picks for a value that has several of these classes.
 #| new base::([) @ data.frame
+#| new base::format @ data.frame
 #| new base::([[) @ data.frame
 #| new base::([<-) @ data.frame
 #| new base::([) @ table
@@ -544,8 +545,8 @@
 
 # Sets the attributes of `x` from the list `v`, but keeps those of its own
 # that are incompatible (dim, names): as `attributes<-`.
-#| base::mostattributes<- : (x:v('a), v:{ any }) -> v('a)
-#| base::mostattributes<- : (x:{'a}, v:{ any }) -> {'a}
+#| base::mostattributes<- : (x:v('a), v:{ any } | null) -> v('a)
+#| base::mostattributes<- : (x:{'a}, v:{ any } | null) -> {'a}
 # `x` without its names and dimnames.
 #| base::unname : (obj:v('a), force:lgl1?) -> v('a)
 #| base::unname : (obj:{'a}, force:lgl1?) -> {'a}
@@ -599,7 +600,7 @@
 #| base::is.object : (x:<>) -> ff<>
 #| base::is.object : (x:~<>) -> tt<>
 #| base::is.data.frame : (x:<data.frame, ...>) -> tt<>
-#|                    && (x:<~data.frame, ...>) -> ff<>
+#|                    && (x:any \ <data.frame, ...>) -> ff<>
 #| base::is.list : (x:list) -> tt<>
 #|              && (x:any) -> LGL1<>
 #| base::is.environment : (x:env) -> tt<>
@@ -662,6 +663,7 @@
 # default).
 #| base::append : (x:v('a)|null, values:v('a)|null, after:dbl1?) -> v('a)<>
 #| base::append : (x:{'a}, values:{'a}|v('p)|null, after:dbl1?) -> {'a | v1('p)<>}<>
+#| base::append : (x:{'a}|v('p)|null, values:lang, after:dbl1?) -> {'a | v1('p)<> | lang}<>
 #| base::seq_along : (along.with:any) -> INT<>
 # The length of each element (named after them).
 #| base::lengths : (x:any, use.names:lgl1?) -> INT<>
@@ -677,7 +679,11 @@
 # The position of the first duplicate, 0 when there is none.
 #| base::anyDuplicated : (x:vec|list|null, incomparables:any?, ...: any) -> INT1<>
 # `sort` and `order` are generic; `sort` keeps the class (e.g. of factors).
-#| base::sort : (x:v('a)<`c>, decreasing:lgl1?, ...: any) -> v('a)<`c>
+# With `index.return = TRUE`, an unclassed vector gives the sorted values and
+# their positions (a classed one ignores it).
+#| base::sort : (x:v('a)<`c>, decreasing:lgl1?, index.return:ff?, ...: any) -> v('a)<`c>
+#| base::sort : (x:v('a)<>, decreasing:lgl1?, index.return:tt, ...: any) -> { x: v('a)<>, ix: INT<> }<>
+#| base::sort : (x:v('a)<>, decreasing:lgl1?, index.return:lgl1, ...: any) -> v('a)<> | { x: v('a)<>, ix: INT<> }<>
 #| base::sort : (x:null, decreasing:lgl1?, ...: any) -> null
 #| base::order : (...: any, na.last:lgl1|null?, decreasing:lgl?, method:CHR1?) -> INT<>
 # The ranks of the elements: doubles with ties averaged (the default),
@@ -694,8 +700,9 @@
 #|             && (x:any, incomparables:any?, ...: any) -> any
 #| base::unique : (x:{'a}<`c>, incomparables:any?, ...: any) -> {'a}<`c>
 #| base::unique : (x:null, incomparables:any?, ...: any) -> null
-# The default method drops the class.
-#| base::unique.default : (x:v('a), incomparables:any?, ...: any) -> v('a)<>
+# The default method keeps the class of factors and of the date and time
+# classes, and drops the other ones.
+#| base::unique.default : (x:v('a)<`c>, incomparables:any?, ...: any) -> v('a)<`c> | v('a)<>
 #|                     && (x:{'a}, incomparables:any?, ...: any) -> {'a}<>
 #|                     && (x:null, incomparables:any?, ...: any) -> null
 #| base::seq_len : (length.out:dbl1) -> INT<>
@@ -811,7 +818,8 @@
 
 # The sums of the columns (or rows) of a matrix or a data frame, named after
 # them.
-#| base::colSums : (x:any, na.rm:lgl1?, dims:dbl1?) -> DBL<>
+#| base::colSums : (x:any \ (clx \ dbl), na.rm:lgl1?, dims:dbl1?) -> DBL<>
+#| base::colSums : (x:clx \ dbl, na.rm:lgl1?, dims:dbl1?) -> CLX<>
 #| base::colnames : (x:any, do.NULL:lgl1?, prefix:chr1?) -> CHR<> | null
 # The row of each element of a matrix, as a matrix.
 #| base::row : (x:any, as.factor:ff?) -> INT<> with { dim: INT, any }
@@ -821,7 +829,8 @@
 # gives a matrix (of the mode of its columns).
 #| base::t : (x:v('a)) -> v('a)<> with { dim: INT, dimnames: list?, any }
 #|        && (x:any) -> any with { dim: INT, dimnames: list?, any }
-#| base::rowSums : (x:any, na.rm:lgl1?, dims:dbl1?) -> DBL<>
+#| base::rowSums : (x:any \ (clx \ dbl), na.rm:lgl1?, dims:dbl1?) -> DBL<>
+#| base::rowSums : (x:clx \ dbl, na.rm:lgl1?, dims:dbl1?) -> CLX<>
 
 # The vectors as the columns of a matrix (`NULL`s are dropped), of the mode of
 # the arguments. It is generic: a data frame among them gives a data frame.
@@ -831,6 +840,7 @@
 # The diagonal of a matrix, or a diagonal matrix: of a vector, with it on the
 # diagonal, and of a single number `n`, the identity of size `n`.
 #| base::diag : (x:dbl?, nrow:dbl1?, ncol:dbl1?, names:lgl1?) -> dbl<> with { dim: INT?, dimnames: list?, names: CHR?, any }
+#| base::diag : (x:clx \ dbl, nrow:dbl1?, ncol:dbl1?, names:lgl1?) -> CLX<> with { dim: INT?, dimnames: list?, names: CHR?, any }
 
 # `as.data.frame` is generic; every method gives a data frame.
 #| base::as.data.frame : (x:any, ...: any) -> { any }<data.frame> with { any }
@@ -858,8 +868,8 @@
 #|            && (X:any, Y:any, FUN:any?, ...: any) -> any
 # `x` with `STATS` swept out of its margins: with an arithmetic `FUN` (`"-"`
 # by default), a numeric array of the dimensions of `x`.
-#| base::sweep : (x:dbl, MARGIN:dbl, STATS:dbl, FUN:("-"|"+"|"*"|"/")?, check.margin:lgl1?, ...: any) -> (DBL|INT)<> with { dim: INT, dimnames: list?, any }
-#|            && (x:any, MARGIN:dbl, STATS:any, FUN:any?, check.margin:lgl1?, ...: any) -> any
+#| base::sweep : (x:dbl, MARGIN:dbl|CHR, STATS:dbl, FUN:("-"|"+"|"*"|"/")?, check.margin:lgl1?, ...: any) -> (DBL|INT)<> with { dim: INT, dimnames: list?, any }
+#|            && (x:any, MARGIN:dbl|CHR, STATS:any, FUN:any?, check.margin:lgl1?, ...: any) -> any
 # The matrix products, of numbers or logicals.
 # They are generic (e.g. Matrix's classes): on other values, a result of
 # which the type says nothing but its dimensions (`dyn`: e.g.
@@ -883,7 +893,9 @@
 # The eigenvalues of a matrix, and its eigenvectors (as the columns of a
 # matrix, `NULL` with `only.values = TRUE`): complex when the matrix is not
 # symmetric.
-#| base::eigen : (x:any, symmetric:lgl1?, only.values:lgl1?, EISPACK:lgl1?) -> { values: DBL<> | CLX<>, vectors: (DBL | CLX)<> with { dim: INT, any } | null, any }<eigen>
+#| base::eigen : (x:any, symmetric:lgl1?, only.values:ff?, EISPACK:lgl1?) -> { values: DBL<> | CLX<>, vectors: (DBL | CLX)<> with { dim: INT, any }, any }<eigen>
+#| base::eigen : (x:any, symmetric:lgl1?, only.values:tt, EISPACK:lgl1?) -> { values: DBL<> | CLX<>, vectors: null }<>
+#| base::eigen : (x:any, symmetric:lgl1?, only.values:lgl1, EISPACK:lgl1?) -> { values: DBL<> | CLX<>, vectors: (DBL | CLX)<> with { dim: INT, any }, any }<eigen> | { values: DBL<> | CLX<>, vectors: null }<>
 # The dimensions of extent 1 removed (a matrix with one row is a vector).
 #| base::drop : (x:v('a)) -> v('a)
 # The groups of `x` defined by the factor `f`, in a list named after its
@@ -904,12 +916,15 @@
 #| base::lapply : (X:{'a}, FUN:@('a, X:absent, FUN:absent, ...: `r) -> 'b, ...: `r) -> {'b}<>
 # Of `NULL`, the empty list (`FUN` is not called).
 #| base::lapply : (X:null, FUN:any, ...: any) -> { }<>
+# A call is a list of its function and its arguments.
+#| base::lapply : (X:lang, FUN:@(any, X:absent, FUN:absent, ...: `r) -> 'b, ...: `r) -> {'b}<>
 
 #| base::vapply : (X:v('a)<>, FUN:@(v1('a)<>, X:absent, FUN:absent, FUN.VALUE:absent, ...: `r) -> v1('b), FUN.VALUE:v1('b), ...: `r) -> v('b)<>
 #|             && (X:v('a), FUN:@(v1('a), X:absent, FUN:absent, FUN.VALUE:absent, ...: `r) -> v1('b), FUN.VALUE:v1('b), ...: `r) -> v('b)<>
 #| base::vapply : (X:{'a}, FUN:@('a, X:absent, FUN:absent, FUN.VALUE:absent, ...: `r) -> v1('b), FUN.VALUE:v1('b), ...: `r) -> v('b)<>
 # Of `NULL`, an empty vector of the type of `FUN.VALUE` (`FUN` is not called).
 #| base::vapply : (X:null, FUN:any, FUN.VALUE:v1('b), ...: any) -> v('b)<>
+#| base::vapply : (X:lang, FUN:@(any, X:absent, FUN:absent, FUN.VALUE:absent, ...: `r) -> v1('b), FUN.VALUE:v1('b), ...: `r) -> v('b)<>
 
 # `sapply` simplifies the result to a vector when `FUN` returns a scalar, and
 # to a matrix or a list otherwise.
@@ -948,9 +963,9 @@
 #| base::bitwXor : (a:dbl, b:dbl) -> INT<>
 #|              && (a:dbl1, b:dbl1) -> INT1<>
 
-#| base::bitwShiftL : (a:dbl, n:dbl1) -> INT<>
+#| base::bitwShiftL : (a:dbl, n:dbl) -> INT<>
 #|                 && (a:dbl1, n:dbl1) -> INT1<>
-#| base::bitwShiftR : (a:dbl, n:dbl1) -> INT<>
+#| base::bitwShiftR : (a:dbl, n:dbl) -> INT<>
 #|                 && (a:dbl1, n:dbl1) -> INT1<>
 
 # ========== Maths ==========
@@ -1105,6 +1120,8 @@
 #|             && (x:any, ...: any) -> CHR<>
 #| base::format.default : (x:vec1, ...: any) -> CHR1<>
 #|                     && (x:any, ...: any) -> CHR<>
+# A data frame is formatted column by column, into a data frame.
+#| base::format.data.frame : (x:{ any }<data.frame, ...>, ...: any) -> { any }<data.frame>
 #| base::formatC : (x:vec1, ...: any) -> CHR1<>
 #|              && (x:any, ...: any) -> CHR<>
 # `x` formatted with marks between groups of digits (`big.mark`, ...).
@@ -1177,8 +1194,10 @@
 #| base::Sys.Date : () -> date1
 #| base::as.Date : (x:chr1, ...: any) -> date1
 #|              && (x:chr|date, ...: any) -> date
+#| base::as.Date : (x:{ any }<POSIXlt, POSIXt>, ...: any) -> date
 #| base::as.POSIXct : (x:chr1, ...: any) -> posixct1
 #|                 && (x:chr|posixct, ...: any) -> posixct
+#| base::as.POSIXct : (x:{ any }<POSIXlt, POSIXt>, ...: any) -> posixct
 # The list-based date-times, with the components (`sec`, `min`, ...) as
 # elements.
 #| base::as.POSIXlt : (x:any, tz:CHR1?, ...: any) -> { any }<POSIXlt, POSIXt>
@@ -1191,8 +1210,10 @@
 #|                  && (tim:dbl, format:CHR1?, units:CHR1?, tz:CHR1?) -> difftime
 #| base::units : (x:<difftime, ...> with { units: 'u, any }) -> 'u
 # A date-time from the number of seconds since the epoch, without checks.
-#| base::.POSIXct : (xx:dbl1, tz:chr1|null?, cl:any?) -> posixct1
-#|               && (xx:dbl, tz:chr1|null?, cl:any?) -> posixct
+#| base::.POSIXct : (xx:DBL1, tz:chr1|null?, cl:any?) -> posixct1
+#|               && (xx:DBL, tz:chr1|null?, cl:any?) -> posixct
+#| base::.POSIXct : (xx:INT1, tz:chr1|null?, cl:any?) -> INT1<POSIXct, POSIXt>
+#|               && (xx:INT, tz:chr1|null?, cl:any?) -> INT<POSIXct, POSIXt>
 # The month (quarter) of each date, as a name (`"Q1"`, ...). They are
 # generic: the methods of other classes (e.g. zoo's) give names too.
 #| base::months : (x:date1|posixct1, abbreviate:lgl1?) -> CHR1<>
@@ -1280,6 +1301,8 @@
 #|                   && (e1:difftime, e2:dbl?) -> difftime
 #|                   && (e1:dbl1<difftime, ...>, e2:dbl1?) -> (DBL1|INT1)<difftime>
 #|                   && (e1:dbl<difftime, ...>, e2:dbl?) -> (DBL|INT)<difftime>
+#| base::(*.difftime) : (e1:dbl1<>, e2:difftime1) -> difftime1
+#|                   && (e1:dbl<>, e2:difftime) -> difftime
 #| base::(*.difftime) : (e1:difftime1, e2:dbl1) -> difftime1
 #|                   && (e1:difftime, e2:dbl) -> difftime
 #|                   && (e1:dbl1<difftime, ...>, e2:dbl1) -> (DBL1|INT1)<difftime>
@@ -1350,12 +1373,12 @@
 #| base::print : ( x:'a, ...: any ) -> 'a
 #| base::invisible : ( x:'a ) -> 'a
 #| base::invisible : () -> null
-#| base::stdout : () -> INT1<terminal, connection>
+#| base::stdout : () -> INT1<connection, ...>
 #| base::write : ( x:any, file:(<connection, ...>|chr1)?, ncolumns:dbl1?, append:lgl1?, sep:chr1? ) -> null
 #| base::cat : ( ...: any, file:any?, sep:CHR?, fill:any?, labels:CHR?, append:lgl1? ) -> null
 #| base::sink : ( file:any?, append:lgl1?, type:CHR1?, split:lgl1? ) -> null
 #| base::open : ( con:<connection, ...>, ...: any ) -> null
-#| base::close : ( con:<connection, ...>, ...: any ) -> null
+#| base::close : ( con:<connection, ...>, ...: any ) -> INT1<> | null
 # A file connection (its `conn_id` is an external pointer).
 #| base::file : ( description:CHR1?, open:CHR1?, ...: any ) -> INT1<file, connection>
 #| base::isOpen : ( con:<connection, ...>, rw:chr1? ) -> LGL1<>
@@ -1363,7 +1386,7 @@
 #| base::flush : ( con:<connection, ...> ) -> null
 # A connection to a raw vector, read from, or written to (`open = "w"`).
 #| base::rawConnection : ( object:RAW, open:CHR1? ) -> INT1<rawConnection, connection>
-#| base::writeLines : ( text:CHR?, con:(<connection, ...>)?, sep:CHR1?, useBytes:lgl1? ) -> null
+#| base::writeLines : ( text:CHR?, con:(<connection, ...>|chr1)?, sep:CHR1?, useBytes:lgl1? ) -> null
 #| base::sink.number : ( type:CHR1? ) -> INT1<>
 #| base::message : ( ...: any, domain:any?, appendLF:lgl1? ) -> null
 
@@ -1411,6 +1434,7 @@
 # Environments. `environment()` of a primitive is `NULL`.
 #| base::parent.frame : (n:dbl1?) -> env
 #| base::environment : (fun:null?) -> env
+#| base::environment : (fun:any \ null) -> env | null
 #| base::environmentName : (env:any) -> CHR1<>
 #| base::isNamespaceLoaded : (name:chr1) -> LGL1<>
 #| base::is.vector : (x:any, mode:CHR1?) -> LGL1<>
@@ -1473,9 +1497,12 @@
 # Attaches a database (an environment, a list or a file) to the search path,
 # and returns its environment.
 #| base::attach : (what:any, pos:dbl1?, name:CHR1?, warn.conflicts:lgl1?) -> env
-#| base::detach : (name:any?, pos:dbl1?, unload:lgl1?, character.only:lgl1?, force:lgl1?) -> null
-# Attaches a package, and returns the attached packages (invisibly).
-#| base::library : (package:any?, help:any?, pos:dbl1?, lib.loc:CHR|null?, character.only:lgl1?, logical.return:lgl1?, warn.conflicts:lgl1?, quietly:lgl1?, verbose:lgl1?, ...: any) -> CHR<>
+#| base::detach : (name:any?, pos:dbl1?, unload:lgl1?, character.only:lgl1?, force:lgl1?) -> env | null
+# Attaches a package, and returns the attached packages (invisibly), or
+# whether it succeeded with `logical.return = TRUE` (as `require` calls it).
+#| base::library : (package:any?, help:any?, pos:dbl1?, lib.loc:CHR|null?, character.only:lgl1?, logical.return:ff?, warn.conflicts:lgl1?, quietly:lgl1?, verbose:lgl1?, ...: any) -> CHR<>
+#| base::library : (package:any?, help:any?, pos:dbl1?, lib.loc:CHR|null?, character.only:lgl1?, logical.return:tt, warn.conflicts:lgl1?, quietly:lgl1?, verbose:lgl1?, ...: any) -> LGL1<>
+#| base::library : (package:any?, help:any?, pos:dbl1?, lib.loc:CHR|null?, character.only:lgl1?, logical.return:lgl1, warn.conflicts:lgl1?, quietly:lgl1?, verbose:lgl1?, ...: any) -> CHR<> | LGL1<>
 #| base::save : (...: any) -> null
 # `TRUE` and `FALSE`, as variables (which a program can rebind).
 #| base::T : tt<>
@@ -1580,7 +1607,7 @@
 # The language objects, of which the type says nothing yet: `dyn` rather
 # than `any`, so that their uses (e.g. `parse(text = s)[[1]]`) are not
 # rejected.
-#| base::as.name : (x:chr1) -> dyn
+#| base::as.name : (x:chr1|sym) -> dyn
 #| base::expression : (...: any) -> dyn
 #| base::parse : (file:any?, n:dbl1|null?, text:chr|null?, prompt:any?, keep.source:lgl1?, srcfile:any?, encoding:chr1?) -> dyn
 #| base::match.call : (definition:any?, call:any?, expand.dots:lgl1?, envir:env?) -> dyn
@@ -1594,7 +1621,7 @@
 #| base::is.name : (x:any) -> LGL1<>
 #| base::is.symbol : (x:any) -> LGL1<>
 #| base::mode : (x:any) -> CHR1<>
-#| base::asS4 : (object:'a, flag:lgl1?, complete:lgl1?) -> 'a
+#| base::asS4 : (object:'a, flag:lgl1?, complete:dbl1?) -> 'a
 # A reference to source code: its positions, with its file (an environment).
 #| base::srcref : (srcfile:env, lloc:dbl) -> INT<srcref> with { srcfile: env, any }
 # Calls an internal function of R, of which the type says nothing.
