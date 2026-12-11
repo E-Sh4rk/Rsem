@@ -1312,10 +1312,12 @@
 #| base::([[.factor) : (x:{any}<factor, ...>, ...: dbl|CHR) -> any
 
 # A data frame subset by a single index is the data frame of the selected
-# columns, which keeps the classes of `x` (`df[i, j]` can be a data frame or a
-# column: the fallback signature gives it `any`). Its `[[` is the one of a
-# list, and an assignment keeps the classes too, whatever it assigns.
-#| base::([.data.frame) : (x:{'a}<data.frame, `c>, i:dbl|CHR) -> {'a}<data.frame, `c> with { any }
+# columns, which keeps the classes of `x`. `df[i, j]` is a data frame with
+# `drop = FALSE`; otherwise it depends on the number of columns, so it falls
+# back to the generic. Its `[[` is the one of a list, and an assignment keeps
+# the classes too, whatever it assigns.
+#| base::([.data.frame) : (x:{'a}<data.frame, `c>, i:dbl|CHR|lgl) -> {'a}<data.frame, `c> with { any }
+#|                     && (x:{any}<data.frame, `c>, i:(dbl|CHR|lgl)?, j:(dbl|CHR|lgl)?, drop:ff) -> {any}<data.frame, `c> with { any }
 #| base::([[.data.frame) : (x:{'a}<data.frame, ...>, i:dbl) -> 'a
 #| base::([[.data.frame) : (x:{'a}<data.frame, ...>, i:CHR) -> 'a|null
 #| base::([[.data.frame) : (x:{ #k:'a, any }<data.frame, ...>, k: #k) -> 'a
